@@ -1,0 +1,5 @@
+resources
+data
+.pddEnv
+__pycache__
+.env
