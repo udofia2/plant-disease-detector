@@ -114,24 +114,23 @@ def init_auth0():
         st.stop()
         
     required_secrets = ["AUTH0_DOMAIN", "AUTH0_CLIENT_ID", "AUTH0_CLIENT_SECRET"]
-    missing_secrets = [secret for secret in required_secrets if secret not in st.secrets]
+    missing_secrets = [secret for secret in required_secrets if secret not in st.secrets["auth0"]]
     
     if missing_secrets:
         st.error(f"Missing required secrets: {', '.join(missing_secrets)}")
         st.info("Please add them to .streamlit/secrets.toml")
         st.stop()
     
-    # Determine redirect URI based on environment
-    is_cloud = st.runtime.exists() and "HOSTNAME" in os.environ and "share.streamlit.io" in os.environ["HOSTNAME"]
-    redirect_uri = "https://plants-disease-detector.streamlit.app" if is_cloud else "http://localhost:8501"
-    
-    if "REDIRECT_URI" in st.secrets:
-        redirect_uri = st.secrets["REDIRECT_URI"]
+    # Get environment-specific redirect URI
+    environment = st.secrets.get("app", {}).get("ENVIRONMENT", "development")
+    redirect_uri = (st.secrets["auth0"]["REDIRECT_URI"] 
+                   if environment == "production" 
+                   else st.secrets["auth0"].get("REDIRECT_URI", "http://localhost:8501"))
     
     return Auth0Manager(
-        domain=st.secrets["AUTH0_DOMAIN"],
-        client_id=st.secrets["AUTH0_CLIENT_ID"],
-        client_secret=st.secrets["AUTH0_CLIENT_SECRET"],
+        domain=st.secrets["auth0"]["AUTH0_DOMAIN"],
+        client_id=st.secrets["auth0"]["AUTH0_CLIENT_ID"],
+        client_secret=st.secrets["auth0"]["AUTH0_CLIENT_SECRET"],
         redirect_uri=redirect_uri
     )
     

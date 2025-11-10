@@ -16,23 +16,22 @@ import os
 
 
 class StreamlitAuth0:
-    """Improved Auth0 integration for Streamlit apps."""
-    
     def __init__(self):
         """Initialize with configuration from Streamlit secrets."""
         try:
+            # Get Auth0 credentials
             self.domain = st.secrets["auth0"]["AUTH0_DOMAIN"]
             self.client_id = st.secrets["auth0"]["AUTH0_CLIENT_ID"] 
             self.client_secret = st.secrets["auth0"]["AUTH0_CLIENT_SECRET"]
             
-            # Dynamic redirect URI based on environment
-            if "REDIRECT_URI" in st.secrets["auth0"]:
+            # Get environment and set appropriate redirect URI
+            environment = st.secrets.get("app", {}).get("ENVIRONMENT", "development")
+            
+            if environment == "production":
                 self.redirect_uri = st.secrets["auth0"]["REDIRECT_URI"]
             else:
-                # Check if running on Streamlit Cloud
-                is_cloud = st.runtime.exists() and "HOSTNAME" in os.environ and "share.streamlit.io" in os.environ["HOSTNAME"]
-                self.redirect_uri = "https://plants-disease-detector.streamlit.app" if is_cloud else "http://localhost:8501"
-                
+                self.redirect_uri = st.secrets["auth0"].get("REDIRECT_URI", "http://localhost:8501")
+            
             self.auth_url = f"https://{self.domain}/authorize"
             self.token_url = f"https://{self.domain}/oauth/token"
             self.userinfo_url = f"https://{self.domain}/userinfo"
