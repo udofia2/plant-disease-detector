@@ -12,6 +12,7 @@ from urllib.parse import urlencode, parse_qs, urlparse
 import hashlib
 import hmac
 import time
+import os
 
 
 class StreamlitAuth0:
@@ -23,27 +24,21 @@ class StreamlitAuth0:
             self.domain = st.secrets["auth0"]["AUTH0_DOMAIN"]
             self.client_id = st.secrets["auth0"]["AUTH0_CLIENT_ID"] 
             self.client_secret = st.secrets["auth0"]["AUTH0_CLIENT_SECRET"]
-        except:
-            # Fallback for development
-            self.domain = "odiong.us.auth0.com"
-            self.client_id = "8KHB0jFA9iSKQSEEH67oB8Uz6dJP9fwn"
-            self.client_secret = "myVeryStrongSecrete023sds"
-        
-        # Dynamic redirect URI detection
-        try:
-            # Check if we're in Streamlit Cloud
-            if hasattr(st, '_main') and hasattr(st._main, 'server') and hasattr(st._main.server, 'base_url_path'):
-                self.redirect_uri = "https://plants-disease-detector.streamlit.app"
+            
+            # Dynamic redirect URI based on environment
+            if "REDIRECT_URI" in st.secrets["auth0"]:
+                self.redirect_uri = st.secrets["auth0"]["REDIRECT_URI"]
             else:
-                self.redirect_uri = "http://localhost:8501"
-        except:
-            # Default to local for development
-            self.redirect_uri = "http://localhost:8501"
-        
-        self.auth_url = f"https://{self.domain}/authorize"
-        self.token_url = f"https://{self.domain}/oauth/token"
-        self.userinfo_url = f"https://{self.domain}/userinfo"
-
+                # Check if running on Streamlit Cloud
+                is_cloud = st.runtime.exists() and "HOSTNAME" in os.environ and "share.streamlit.io" in os.environ["HOSTNAME"]
+                self.redirect_uri = "https://plants-disease-detector.streamlit.app" if is_cloud else "http://localhost:8501"
+                
+            self.auth_url = f"https://{self.domain}/authorize"
+            self.token_url = f"https://{self.domain}/oauth/token"
+            self.userinfo_url = f"https://{self.domain}/userinfo"
+        except Exception as e:
+            st.error(f"Auth0 configuration error: {str(e)}")
+            st.stop()
 
 def get_auth_manager():
     """Get cached Auth0 manager."""

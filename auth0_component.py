@@ -11,6 +11,7 @@ import hashlib
 import secrets
 from urllib.parse import urlencode, parse_qs, urlparse
 import time
+import os
 
 class Auth0Manager:
     """Manages Auth0 authentication for Streamlit app."""
@@ -120,11 +121,18 @@ def init_auth0():
         st.info("Please add them to .streamlit/secrets.toml")
         st.stop()
     
+    # Determine redirect URI based on environment
+    is_cloud = st.runtime.exists() and "HOSTNAME" in os.environ and "share.streamlit.io" in os.environ["HOSTNAME"]
+    redirect_uri = "https://plants-disease-detector.streamlit.app" if is_cloud else "http://localhost:8501"
+    
+    if "REDIRECT_URI" in st.secrets:
+        redirect_uri = st.secrets["REDIRECT_URI"]
+    
     return Auth0Manager(
         domain=st.secrets["AUTH0_DOMAIN"],
         client_id=st.secrets["AUTH0_CLIENT_ID"],
         client_secret=st.secrets["AUTH0_CLIENT_SECRET"],
-        redirect_uri="http://localhost:8501"  # Update for production
+        redirect_uri=redirect_uri
     )
     
 def render_login_options(auth_manager):
