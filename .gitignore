@@ -3,3 +3,5 @@ data
 .pddEnv
 __pycache__
 .env
+AUTH0_SETUP.md
+.streamlit/

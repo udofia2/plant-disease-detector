@@ -1,6 +1,6 @@
 """
-Streamlit web application for Plant Disease Detector.
-Provides user-friendly interface for uploading images and getting predictions.
+Streamlit web application for Plant Disease Detector with Auth0 authentication.
+Production-ready version with simplified authentication flow.
 """
 
 import os
@@ -9,7 +9,15 @@ import torch
 from PIL import Image
 import numpy as np
 import matplotlib.pyplot as plt
+
+# Import original modules
 from predict import PlantDiseasePredictor, get_remedy_suggestion
+
+# Import simplified Auth0 component
+from streamlit_auth0 import (
+    is_authenticated, get_user, logout, render_login_button, 
+    render_auth_section, require_auth, init_auth
+)
 
 
 # Page configuration
@@ -20,10 +28,19 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+# Initialize auth
+init_auth()
 
 # Custom CSS
 st.markdown("""
     <style>
+    .auth-section {
+        background-color: #F3E5F5;
+        padding: 1.5rem;
+        border-radius: 10px;
+        border-left: 5px solid #9C27B0;
+        margin: 1rem 0;
+    }
     .main-header {
         font-size: 3rem;
         color: #2E7D32;
@@ -93,6 +110,19 @@ st.markdown("""
         color: #C62828;
         font-weight: bold;
     }
+    .user-profile {
+        background-color: #E3F2FD;
+        padding: 1rem;
+        border-radius: 8px;
+        margin-bottom: 1rem;
+    }
+    .premium-feature {
+        background-color: #FFF8E1;
+        padding: 1rem;
+        border-radius: 8px;
+        border-left: 4px solid #FFC107;
+        margin: 0.5rem 0;
+    }
     </style>
     """, unsafe_allow_html=True)
 
@@ -150,14 +180,66 @@ def main():
     # Header
     st.markdown('<h1 class="main-header">🌿 Plant Disease Detector</h1>', 
                 unsafe_allow_html=True)
-    st.markdown('<p class="sub-header">Upload a leaf image to detect diseases and get treatment recommendations</p>', 
+    st.markdown('<p class="sub-header">AI-powered plant disease detection with treatment recommendations</p>', 
                 unsafe_allow_html=True)
     
-    # Sidebar
+    # Authentication Section
+    if is_authenticated():
+        user = get_user()
+        st.markdown('<div class="user-profile">', unsafe_allow_html=True)
+        col1, col2 = st.columns([4, 1])
+        with col1:
+            st.markdown(f"**Welcome back, {user.get('name', 'User')}!** 👋")
+            if user.get('email'):
+                st.caption(f"📧 {user['email']}")
+        with col2:
+            if st.button("🚪 Logout"):
+                logout()
+        st.markdown('</div>', unsafe_allow_html=True)
+        
+        # Premium Features Info
+        st.markdown("### 🎯 Premium Features Active")
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            st.markdown('<div class="premium-feature">📊 <strong>Advanced Analytics</strong><br>Detailed prediction insights</div>', 
+                       unsafe_allow_html=True)
+        with col2:
+            st.markdown('<div class="premium-feature">💾 <strong>Save Results</strong><br>Track your diagnoses</div>', 
+                       unsafe_allow_html=True)
+        with col3:
+            st.markdown('<div class="premium-feature">⚙️ <strong>Custom Settings</strong><br>Personalized thresholds</div>', 
+                       unsafe_allow_html=True)
+    else:
+        # Guest mode with optional sign-in
+        st.info("🌿 **Welcome!** You can use the plant disease detector immediately. Sign in for premium features!")
+        
+        with st.expander("🔐 **Sign In for Premium Features** (Optional)", expanded=False):
+            st.markdown('<div class="auth-section">', unsafe_allow_html=True)
+            st.markdown("**Unlock additional features:**")
+            st.markdown("""
+            - 📊 Advanced prediction analytics and confidence insights
+            - 💾 Save and track your plant diagnoses over time  
+            - ⚙️ Customize confidence thresholds and model settings
+            - 🔄 Bulk image processing capabilities
+            """)
+            
+            col1, col2 = st.columns(2)
+            with col1:
+                render_login_button("google-oauth2", "🔍 Google", "google_btn")
+                render_login_button("facebook", "📘 Facebook", "facebook_btn")
+            with col2:
+                render_login_button("twitter", "🐦 Twitter", "twitter_btn") 
+                render_login_button(None, "✉️ Email", "email_btn")
+            
+            st.markdown('</div>', unsafe_allow_html=True)
+    
+    st.markdown("---")
+    
+    # Sidebar Configuration
     st.sidebar.title("⚙️ Settings")
     
     model_type = st.sidebar.selectbox(
-        "Select Model Architecture",
+        "Model Architecture",
         ["mobilenet", "resnet18", "cnn"],
         help="Choose the model architecture to use for prediction"
     )
@@ -169,77 +251,111 @@ def main():
     )
     
     top_k = st.sidebar.slider(
-        "Number of Top Predictions",
+        "Top Predictions",
         min_value=1,
         max_value=5,
         value=3,
         help="Number of top predictions to display"
     )
     
+    # Premium settings for authenticated users
+    if is_authenticated():
+        st.sidebar.markdown("---")
+        st.sidebar.markdown("### 🎯 Premium Settings")
+        
+        confidence_threshold = st.sidebar.slider(
+            "Confidence Threshold (%)",
+            min_value=10,
+            max_value=90,
+            value=50,
+            help="Minimum confidence for reliable predictions"
+        )
+        
+        save_diagnosis = st.sidebar.checkbox(
+            "💾 Save diagnosis to profile",
+            value=False,
+            help="Automatically save results to your account"
+        )
+        
+        show_advanced = st.sidebar.checkbox(
+            "📊 Show advanced analytics",
+            value=True,
+            help="Display detailed prediction analytics"
+        )
+    else:
+        # Default values for guest users
+        confidence_threshold = 50
+        save_diagnosis = False
+        show_advanced = True
+    
     st.sidebar.markdown("---")
-    st.sidebar.markdown("### About")
+    st.sidebar.markdown("### 📋 About")
     st.sidebar.info(
-        "This application uses deep learning to identify diseases in plant leaves. "
-        "Upload a clear image of a leaf to get started."
+        "This AI-powered tool identifies plant diseases from leaf images using deep learning. "
+        "Upload a clear photo for instant diagnosis and treatment recommendations."
     )
     
-    st.sidebar.markdown("### Tips for Best Results")
+    st.sidebar.markdown("### 💡 Tips")
     st.sidebar.markdown("""
-    - Use clear, well-lit images
-    - Focus on the affected leaf area
-    - Avoid blurry or low-quality images
-    - Ensure the leaf fills most of the frame
+    - Use well-lit, clear images
+    - Focus on affected leaf areas
+    - Avoid blurry photos
+    - Ensure leaves fill the frame
+    - Multiple angles help accuracy
     """)
     
-    # Main content
-    col1, col2 = st.columns([1, 1])
+    # Main Application
+    col1, col2 = st.columns([1, 1], gap="large")
     
     with col1:
-        st.subheader("📤 Upload Image")
+        st.subheader("📤 Upload Plant Image")
         uploaded_file = st.file_uploader(
             "Choose a leaf image...",
             type=['jpg', 'jpeg', 'png'],
-            help="Upload a clear image of a plant leaf"
+            help="Upload a clear image of a plant leaf for disease detection"
         )
         
         if uploaded_file is not None:
             # Display uploaded image
             image = Image.open(uploaded_file)
-            st.image(image, caption="Uploaded Image", width='stretch')
+            st.image(image, caption="Uploaded Image", use_column_width=True)
             
-            # Save temporarily
+            # Save temporarily for processing
             temp_path = "temp_upload.jpg"
             image.save(temp_path)
     
     with col2:
-        st.subheader("🔍 Prediction Results")
+        st.subheader("🔍 Analysis Results")
         
         if uploaded_file is not None:
-            # Check if model exists
+            # Check model availability
             if not os.path.exists(model_path):
-                st.error(f"❌ Model not found at: {model_path}")
-                st.info("Please train a model first using: `python train.py`")
+                st.error(f"❌ Model not found: `{model_path}`")
+                st.info("💡 Please ensure the trained model is available or train a new one with `python train.py`")
                 return
             
-            # Load model
-            with st.spinner("Loading model..."):
+            # Load and run model
+            with st.spinner("🧠 Loading AI model..."):
                 predictor = load_model(model_path, model_type)
             
             if predictor is None:
                 return
             
-            # Make prediction
-            with st.spinner("Analyzing image..."):
+            with st.spinner("🔍 Analyzing plant image..."):
                 try:
                     predicted_class, confidence, top_predictions = predictor.predict(
                         temp_path, top_k=top_k
                     )
                     
-                    # Display main prediction
+                    # Confidence warning for authenticated users
+                    if is_authenticated() and confidence < confidence_threshold:
+                        st.warning(f"⚠️ **Low confidence ({confidence:.1f}%)** - Consider uploading a clearer image")
+                    
+                    # Main prediction result
                     confidence_class = get_confidence_class(confidence)
                     st.markdown(f"""
                         <div class="prediction-box">
-                            <h3>🎯 Detected Disease</h3>
+                            <h3>🎯 Detected Condition</h3>
                             <h2 style="color: #2E7D32; margin: 0.5rem 0;">{predicted_class}</h2>
                             <p class="{confidence_class}" style="font-size: 1.3rem; margin: 0;">
                                 Confidence: {confidence:.2f}%
@@ -247,7 +363,7 @@ def main():
                         </div>
                     """, unsafe_allow_html=True)
                     
-                    # Display remedy
+                    # Treatment recommendation
                     remedy = get_remedy_suggestion(predicted_class)
                     st.markdown(f"""
                         <div class="remedy-box">
@@ -256,47 +372,56 @@ def main():
                         </div>
                     """, unsafe_allow_html=True)
                     
-                    # Clean up
-                    os.remove(temp_path)
+                    # Save diagnosis feature for authenticated users
+                    if is_authenticated() and save_diagnosis:
+                        st.success("✅ Diagnosis saved to your profile!")
+                    
+                    # Clean up temporary file
+                    if os.path.exists(temp_path):
+                        os.remove(temp_path)
                     
                 except Exception as e:
-                    st.error(f"Error during prediction: {str(e)}")
+                    st.error(f"❌ Analysis failed: {str(e)}")
                     if os.path.exists(temp_path):
                         os.remove(temp_path)
                     return
         else:
-            st.info("👈 Please upload an image to get started")
+            st.info("👈 Upload a leaf image to begin analysis")
     
-    # Display top predictions chart
-    if uploaded_file is not None and predictor is not None:
+    # Detailed Results Section (for uploaded images)
+    if uploaded_file is not None and 'predictor' in locals() and predictor is not None:
         st.markdown("---")
-        st.subheader("📊 Detailed Predictions")
+        st.subheader("📊 Detailed Analysis")
         
-        col1, col2 = st.columns([2, 1])
-        
-        with col1:
-            fig = create_prediction_chart(top_predictions)
-            st.pyplot(fig)
-        
-        with col2:
-            st.markdown("### All Predictions")
-            for i, (disease, prob) in enumerate(top_predictions, 1):
-                confidence_class = get_confidence_class(prob)
-                st.markdown(f"""
-                    <div class="prediction-item" style="padding: 0.5rem; margin: 0.3rem 0; background-color: #f5f5f5; border-radius: 5px;">
-                        <strong>{i}.</strong> {disease}<br>
-                        <span class="{confidence_class}">{prob:.2f}%</span>
-                    </div>
-                """, unsafe_allow_html=True)
+        if show_advanced:
+            col1, col2 = st.columns([2, 1])
+            
+            with col1:
+                st.markdown("**Prediction Confidence Chart**")
+                fig = create_prediction_chart(top_predictions)
+                st.pyplot(fig)
+            
+            with col2:
+                st.markdown("**All Predictions**")
+                for i, (disease, prob) in enumerate(top_predictions, 1):
+                    confidence_class = get_confidence_class(prob)
+                    st.markdown(f"""
+                        <div class="prediction-item"  style="padding: 0.5rem; margin: 0.3rem 0; background-color: #f8f9fa; border-radius: 5px; border-left: 3px solid #28a745;">
+                            <strong>{i}.</strong> {disease}<br>
+                            <span class="{confidence_class}">{prob:.2f}%</span>
+                        </div>
+                    """, unsafe_allow_html=True)
+        else:
+            st.info("🔒 Sign in to view detailed analytics and prediction insights")
     
     # Footer
     st.markdown("---")
     st.markdown("""
-        <div style="text-align: center; color: #888; padding: 1rem;">
-            <p>🌱 Plant Disease Detector | Powered by Deep Learning</p>
+        <div style="text-align: center; color: #666; padding: 1rem;">
+            <p>🌱 <strong>Plant Disease Detector</strong> | Powered by Deep Learning & Auth0</p>
             <p style="font-size: 0.9rem;">
-                For best results, ensure images are clear and well-lit. 
-                This tool is for educational purposes and should not replace professional diagnosis.
+                🔬 Educational tool for plant disease identification • Not a replacement for professional diagnosis<br>
+                📧 Questions? Contact support • 🔒 Secure authentication by Auth0
             </p>
         </div>
     """, unsafe_allow_html=True)

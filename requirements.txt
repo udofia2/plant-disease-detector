@@ -10,3 +10,7 @@ scikit-learn
 tqdm
 onnx
 onnxruntime
+requests
+urllib3
+python-jose[cryptography]
+python-dotenv
